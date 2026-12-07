@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>时间戳换算器</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+      color: #202923;
+      background: #fcfdfb;
+      --ink-subtle: #51615a;
+      --line: #d9e2db;
+      --green: #216044;
+      --green-dark: #184c35;
+      --green-wash: #ecf4ee;
+      --focus: #166b9b;
+      --error: #9a3323;
+      --mono: "IBM Plex Mono", Consolas, ui-monospace, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; min-width: 0; }
+    h1, h2, h3, p, dl, dd { margin: 0; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .46; }
+    :is(button, input, select):focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 3px;
+    }
+
+    .wrap { width: min(100% - 48px, 880px); margin-inline: auto; }
+    .topbar { border-bottom: 1px solid var(--line); background: #fff; }
+    .topbar .wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-block: 17px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+    h1 { font-size: 19px; line-height: 1.4; font-weight: 700; }
+    .icon {
+      width: 18px;
+      height: 18px;
+      flex: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      flex: none;
+      place-items: center;
+      border-radius: 7px;
+      background: var(--green-wash);
+      color: var(--green);
+    }
+    .brand-mark .icon { width: 20px; height: 20px; }
+    .button, .copy {
+      display: inline-flex;
+      min-height: 40px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #fff;
+      color: inherit;
+      padding: 0 12px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .button:hover, .copy:enabled:hover { background: var(--green-wash); }
+
+    .converter { padding-block: 46px 18px; }
+    .modes {
+      display: inline-grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      max-width: 100%;
+      gap: 4px;
+      padding: 4px;
+      margin-bottom: 25px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #f1f5f1;
+    }
+    .modes button {
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--ink-subtle);
+      padding: 8px 12px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .modes button[aria-pressed="true"] {
+      border-color: #cfdbd1;
+      background: #fff;
+      color: var(--green-dark);
+    }
+
+    .fields {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(145px, max-content) auto;
+      align-items: end;
+      gap: 12px;
+    }
+    label { display: block; min-width: 0; font-size: 14px; font-weight: 600; }
+    input, select {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      height: 46px;
+      margin-top: 8px;
+      padding: 0 11px;
+      border: 1px solid #aebbaf;
+      border-radius: 7px;
+      background: #fff;
+      color: inherit;
+      font-size: 16px;
+    }
+    input { font-family: var(--mono); }
+    input[aria-invalid="true"] { border-color: var(--error); }
+    .primary {
+      min-height: 46px;
+      padding-inline: 17px;
+      border-color: var(--green);
+      background: var(--green);
+      color: #fff;
+    }
+    .primary:hover { background: var(--green-dark); }
+    .message { min-height: 22px; margin-top: 8px; font-size: 13px; line-height: 22px; }
+    #form-message { color: var(--error); }
+    #copy-message { color: var(--green-dark); }
+
+    .results { border-top: 1px solid var(--line); padding-block: 23px 38px; }
+    h2 { margin-bottom: 20px; font-size: 18px; }
+    .result-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px; }
+    h3 {
+      margin-bottom: 3px;
+      padding-bottom: 9px;
+      border-bottom: 1px solid var(--line);
+      color: var(--green-dark);
+      font-size: 14px;
+    }
+    .result-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: 8px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .result-row dt { color: var(--ink-subtle); font-size: 13px; line-height: 1.5; }
+    .result-row dd { display: contents; }
+    .result-value {
+      grid-column: 1;
+      align-self: center;
+      font: 500 16px/1.5 var(--mono);
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+    .copy { grid-area: 1 / 2 / span 2; align-self: center; width: 40px; padding: 0; }
+    .copy .icon { width: 17px; height: 17px; }
+
+    @media (max-width: 620px) {
+      .wrap { width: calc(100% - 32px); }
+      .topbar .wrap { padding-block: 12px; }
+      .brand { gap: 7px; }
+      h1 { font-size: 17px; }
+      .converter { padding-top: 27px; }
+      .result-grid { grid-template-columns: 1fr; gap: 22px; }
+    }
+    @media (max-width: 480px) {
+      .fields { grid-template-columns: 1fr; gap: 10px; }
+      .modes { margin-bottom: 19px; }
+      .topbar .button { gap: 5px; padding-inline: 7px; font-size: 13px; }
+      .topbar .button .icon { width: 15px; height: 15px; }
+    }
+  </style>
+</head>
+<body>
+  <!--
+  Clock, ArrowRight and Copy icons from Lucide (https://lucide.dev/).
+  ISC License
+
+  Copyright (c) 2026 Lucide Icons and Contributors
+
+  Permission to use, copy, modify, and/or distribute this software for any
+  purpose with or without fee is hereby granted, provided that the above
+  copyright notice and this permission notice appear in all copies.
+
+  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+  Clock and ArrowRight are derived from Feather and also carry the MIT License.
+
+  Copyright (c) 2013-present Cole Bemis
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+  -->
+  <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0" style="position:absolute">
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#clock"/></svg></span>
+        <h1>时间戳换算器</h1>
+      </div>
+      <button id="use-now" class="button" type="button">
+        <svg class="icon" aria-hidden="true"><use href="#clock"/></svg>使用当前时间
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="converter" aria-label="时间换算">
+      <div class="modes" role="group" aria-label="换算方向">
+        <button type="button" data-mode="unix" aria-pressed="true" aria-controls="unix-form">时间戳转日期</button>
+        <button type="button" data-mode="date" aria-pressed="false" aria-controls="date-form">日期转时间戳</button>
+      </div>
+
+      <form id="unix-form">
+        <div class="fields">
+          <label>Unix 时间戳<input id="unix-input" inputmode="decimal" maxlength="32" autocomplete="off" spellcheck="false" placeholder="1700000000" aria-describedby="form-message"></label>
+          <label>单位<select id="unit"><option value="s">秒（s）</option><option value="ms">毫秒（ms）</option></select></label>
+          <button class="button primary" type="submit">换算<svg class="icon" aria-hidden="true"><use href="#arrow-right"/></svg></button>
+        </div>
+      </form>
+
+      <form id="date-form" hidden>
+        <div class="fields">
+          <label>日期时间<input id="date-input" maxlength="30" autocomplete="off" spellcheck="false" placeholder="YYYY-MM-DD HH:mm:ss" aria-describedby="form-message"></label>
+          <label>时区<select id="zone"><option value="480">北京时间（UTC+08:00）</option><option value="0">UTC（UTC+00:00）</option></select></label>
+          <button class="button primary" type="submit">换算<svg class="icon" aria-hidden="true"><use href="#arrow-right"/></svg></button>
+        </div>
+      </form>
+      <p id="form-message" class="message" role="status"></p>
+    </section>
+
+    <section class="results" aria-labelledby="result-heading">
+      <h2 id="result-heading">换算结果</h2>
+      <div class="result-grid">
+        <div>
+          <h3>日期时间</h3>
+          <dl>
+            <div class="result-row">
+              <dt>北京时间（UTC+08:00）</dt>
+              <dd><span id="beijing-result" class="result-value">—</span><button class="copy" type="button" title="复制北京时间" aria-label="复制北京时间" data-copy="beijing-result" disabled><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button></dd>
+            </div>
+            <div class="result-row">
+              <dt>UTC（UTC+00:00）</dt>
+              <dd><span id="utc-result" class="result-value">—</span><button class="copy" type="button" title="复制 UTC 时间" aria-label="复制 UTC 时间" data-copy="utc-result" disabled><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button></dd>
+            </div>
+          </dl>
+        </div>
+        <div>
+          <h3>Unix 时间戳</h3>
+          <dl>
+            <div class="result-row">
+              <dt>秒（s）</dt>
+              <dd><span id="seconds-result" class="result-value">—</span><button class="copy" type="button" title="复制秒时间戳" aria-label="复制秒时间戳" data-copy="seconds-result" disabled><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button></dd>
+            </div>
+            <div class="result-row">
+              <dt>毫秒（ms）</dt>
+              <dd><span id="millis-result" class="result-value">—</span><button class="copy" type="button" title="复制毫秒时间戳" aria-label="复制毫秒时间戳" data-copy="millis-result" disabled><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button></dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+      <p id="copy-message" class="message" role="status"></p>
+    </section>
+  </main>
+
+  <script>
+    'use strict';
+
+    const minute = 60_000;
+    const byId = (id) => document.getElementById(id);
+    const unixForm = byId('unix-form');
+    const dateForm = byId('date-form');
+    const unixInput = byId('unix-input');
+    const dateInput = byId('date-input');
+    const unit = byId('unit');
+    const zone = byId('zone');
+    const formMessage = byId('form-message');
+    const copyMessage = byId('copy-message');
+    const copyButtons = [...document.querySelectorAll('[data-copy]')];
+
+    function parseUnix(value, selectedUnit) {
+      const parts = /^([+-]?)(\d+)(?:\.(\d{1,3}))?$/.exec(value.trim());
+      if (!parts || (selectedUnit === 'ms' && parts[3])) {
+        throw new Error(selectedUnit === 'ms' ? '请输入整数毫秒。' : '请输入秒数，小数最多三位。');
+      }
+
+      const [, sign, whole, fraction = ''] = parts;
+      // 先分开处理秒和小数部分，避免浮点乘法产生亚毫秒误差。
+      const magnitude = selectedUnit === 'ms'
+        ? Number(whole)
+        : Number(whole) * 1000 + Number(fraction.padEnd(3, '0'));
+      return sign === '-' ? -magnitude : magnitude;
+    }
+
+    function parseCalendar(value, offset) {
+      const parts = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/.exec(value.trim());
+      if (!parts) throw new Error('请输入日期和时间，格式如 2026-12-07 09:30:00。');
+
+      const [, year, month, day, hour, minutes, seconds = '0', fraction = ''] = parts;
+      if (+year === 0 || +hour > 23 || +minutes > 59 || +seconds > 59) {
+        throw new Error('日期或时间无效，请检查输入。');
+      }
+
+      // setUTCFullYear 保留 0001 至 0099 年，并用回读识别日期自动进位。
+      const date = new Date(0);
+      date.setUTCFullYear(+year, +month - 1, +day);
+      date.setUTCHours(+hour, +minutes, +seconds, Number(fraction.padEnd(3, '0')));
+      if (date.getUTCFullYear() !== +year || date.getUTCMonth() + 1 !== +month || date.getUTCDate() !== +day) {
+        throw new Error('日期或时间无效，请检查输入。');
+      }
+      return date.getTime() - offset * minute;
+    }
+
+    function formatCalendar(time, offset) {
+      const date = new Date(time + offset * minute);
+      const year = date.getUTCFullYear();
+      if (!Number.isSafeInteger(time) || !Number.isInteger(year) || year < 1 || year > 9999) {
+        throw new Error('北京时间和 UTC 都需在 0001 至 9999 年之间。');
+      }
+      return date.toISOString().slice(0, -1).replace('T', ' ');
+    }
+
+    function formatUnixSeconds(time) {
+      const magnitude = Math.abs(time);
+      const fraction = String(magnitude % 1000).padStart(3, '0').replace(/0+$/, '');
+      return `${time < 0 ? '-' : ''}${Math.floor(magnitude / 1000)}${fraction ? '.' + fraction : ''}`;
+    }
+
+    function showResults(time) {
+      const values = time === null ? {} : {
+        'beijing-result': formatCalendar(time, 480),
+        'utc-result': formatCalendar(time, 0),
+        'seconds-result': formatUnixSeconds(time),
+        'millis-result': String(time),
+      };
+      for (const button of copyButtons) {
+        const value = values[button.dataset.copy];
+        byId(button.dataset.copy).textContent = value ?? '—';
+        button.disabled = value === undefined;
+      }
+      copyMessage.textContent = '';
+    }
+
+    function fillUnix(time) {
+      unixInput.value = unit.value === 'ms' ? String(time) : formatUnixSeconds(time);
+    }
+
+    function fillDate(time) {
+      dateInput.value = formatCalendar(time, Number(zone.value));
+    }
+
+    function clearError() {
+      formMessage.textContent = '';
+      unixInput.removeAttribute('aria-invalid');
+      dateInput.removeAttribute('aria-invalid');
+    }
+
+    function convert(event, input, parse, fillOther) {
+      event.preventDefault();
+      clearError();
+      try {
+        const time = parse();
+        showResults(time);
+        fillOther(time);
+      } catch (error) {
+        showResults(null);
+        input.setAttribute('aria-invalid', 'true');
+        formMessage.textContent = error.message;
+      }
+    }
+
+    function showNow() {
+      const time = Date.now();
+      clearError();
+      fillUnix(time);
+      fillDate(time);
+      showResults(time);
+    }
+
+    function legacyCopy(text) {
+      const field = document.createElement('textarea');
+      const focused = document.activeElement;
+      field.value = text;
+      field.readOnly = true;
+      field.style.cssText = 'position:fixed;top:0;left:-10000px';
+      document.body.append(field);
+      field.select();
+      field.setSelectionRange(0, text.length);
+      try {
+        return document.execCommand('copy');
+      } finally {
+        field.remove();
+        focused?.focus();
+      }
+    }
+
+    async function copyResult(button) {
+      const value = byId(button.dataset.copy);
+      const text = value.textContent;
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch {
+        // 本地文件可能没有剪贴板权限，先尝试浏览器的兼容复制方式。
+        try { copied = legacyCopy(text); } catch { /* 浏览器也可能禁用兼容方式。 */ }
+      }
+
+      if (!copied) {
+        const selection = window.getSelection();
+        if (selection) {
+          const range = document.createRange();
+          range.selectNodeContents(value);
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+      }
+      copyMessage.textContent = copied ? '已复制。' : '未能自动复制，可手动复制结果。';
+    }
+
+    for (const mode of document.querySelectorAll('[data-mode]')) {
+      mode.addEventListener('click', () => {
+        const isUnix = mode.dataset.mode === 'unix';
+        unixForm.hidden = !isUnix;
+        dateForm.hidden = isUnix;
+        for (const option of document.querySelectorAll('[data-mode]')) {
+          option.setAttribute('aria-pressed', String(option === mode));
+        }
+        clearError();
+      });
+    }
+    for (const field of [unixInput, dateInput, unit, zone]) field.addEventListener('input', clearError);
+    unixForm.addEventListener('submit', (event) => convert(event, unixInput, () => parseUnix(unixInput.value, unit.value), fillDate));
+    dateForm.addEventListener('submit', (event) => convert(event, dateInput, () => parseCalendar(dateInput.value, Number(zone.value)), fillUnix));
+    byId('use-now').addEventListener('click', showNow);
+    for (const button of copyButtons) button.addEventListener('click', () => copyResult(button));
+
+    showNow();
+  </script>
+</body>
+</html>
